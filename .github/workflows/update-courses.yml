@@ -1,0 +1,53 @@
+# Refreshes courses, program requirements and term dates every day.
+# Plain Node scripts on GitHub's runners: no AI, no API keys.
+name: Update courses
+
+on:
+  schedule:
+    - cron: '17 9 * * *' # 09:17 UTC, early morning in Toronto
+  workflow_dispatch: # adds a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+
+concurrency: update-courses
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # Each script saves only if its results look right, so one failing doesn't block the other.
+      - name: Courses and term dates
+        id: courses
+        continue-on-error: true
+        run: npm run sync:courses
+      - name: Program requirements
+        id: programs
+        continue-on-error: true
+        run: npm run sync:programs
+
+      - run: npm test
+      - run: npm run build
+
+      - name: Save changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          git diff --cached --quiet || git commit -m "Update course data"
+          git pull --rebase
+          git push
+
+      - name: Report problems
+        if: steps.courses.outcome == 'failure' || steps.programs.outcome == 'failure'
+        run: |
+          echo "::error::Part of the update failed, so the last good data was kept. See the steps above."
+          exit 1
