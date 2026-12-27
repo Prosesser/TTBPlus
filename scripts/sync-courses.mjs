@@ -116,6 +116,9 @@ for (const div of divisions) {
   }
   const courses = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))
 
+  // Same order every run, so the daily commit holds only real changes.
+  const sorted = Object.fromEntries(courses.map((c) => [c.id, details[c.id]]))
+
   // Guards for running unattended: a half-answered request must never replace good data.
   const old = (await readJson(`courses-${div.value}.json`)) ?? []
   if (raw.length < first.total * 0.98) throw new Error(`${div.value}: only got ${raw.length} of ${first.total} courses`)
@@ -130,7 +133,7 @@ for (const div of divisions) {
   const added = courses.filter((c) => !was.has(c.id)).length
   const removed = old.filter((c) => !now.has(c.id)).length
   console.log(`${div.value}: ${courses.length} offered, ${added} added, ${removed} removed`)
-  files.push([`courses-${div.value}.json`, courses], [`details-${div.value}.json`, details])
+  files.push([`courses-${div.value}.json`, courses], [`details-${div.value}.json`, sorted])
 }
 
 const list = (k) => ref[k].filter((x) => !x.header).map((x) => ({ label: x.label.trim(), value: x.value }))
